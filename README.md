@@ -71,7 +71,7 @@ If Xcode won't open the project file, `ios/project.yml` regenerates it: `brew in
 
 ## How to top up
 
-- **In the app:** tap **+₹5 / +₹10 / +₹50** on the home screen (mock, no payment).
+- **In the app:** tap **+₹2 / +₹5 / +₹10** on the wallet card (mock, no payment).
 - **With curl:**
 
 ```bash

@@ -9,81 +9,190 @@ struct CallView: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        ZStack {
+            LinearGradient(
+                colors: [Theme.brandDeep, Theme.callBackground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
-            Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 96))
-                .foregroundStyle(.tint)
-            Text(model.call.listener.name)
-                .font(.largeTitle.bold())
-            Text(statusText)
-                .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                PulsingAvatar(name: model.call.listener.name, isActive: !model.isEnded)
+                    .padding(.top, 32)
 
-            Text(Format.duration(model.displayElapsed))
-                .font(.system(size: 60, weight: .light, design: .rounded).monospacedDigit())
-                .contentTransition(.numericText())
-                .accessibilityLabel("Elapsed \(Format.duration(model.displayElapsed))")
+                Text(model.call.listener.name)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.top, 8)
 
-            HStack(spacing: 40) {
-                stat("Balance", Format.rupees(model.call.balancePaise))
-                stat("Charged", Format.rupees(model.call.chargedPaise))
-                stat("Minutes", "\(model.call.billedMinutes)")
-            }
+                Text(statusText)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.top, 4)
 
-            if !model.isEnded && model.isOnLastPaidMinute {
-                Label(
-                    "Balance used up. Call ends at \(Format.duration(model.call.paidThroughSeconds)).",
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .font(.callout)
-                .foregroundStyle(.orange)
-            }
+                Text(Format.duration(model.displayElapsed))
+                    .font(.system(size: 68, weight: .thin, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                    .padding(.top, 24)
+                    .accessibilityLabel("Elapsed \(Format.duration(model.displayElapsed))")
 
-            if let warning = model.warning {
-                Text(warning).font(.callout).foregroundStyle(.red)
-            }
-
-            Spacer()
-
-            if model.isEnded {
-                Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-            } else {
-                Button(role: .destructive) {
-                    Task { await model.end() }
-                } label: {
-                    Label(model.isEnding ? "Ending…" : "End call", systemImage: "phone.down.fill")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 10) {
+                    statPill("Balance", Format.rupees(model.call.balancePaise), highlight: model.isOnLastPaidMinute)
+                    statPill("Charged", Format.rupees(model.call.chargedPaise))
+                    statPill("Minutes", "\(model.call.billedMinutes)")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                .controlSize(.large)
-                .disabled(model.isEnding)
+                .padding(.top, 24)
+
+                VStack(spacing: 10) {
+                    if !model.isEnded && model.isOnLastPaidMinute {
+                        notice(
+                            "Balance used up. Call ends at \(Format.duration(model.call.paidThroughSeconds)).",
+                            icon: "exclamationmark.triangle.fill",
+                            color: .orange
+                        )
+                    }
+                    if let warning = model.warning {
+                        notice(warning, icon: "wifi.exclamationmark", color: .red)
+                    }
+                }
+                .padding(.top, 16)
+
+                Spacer()
+
+                if model.isEnded {
+                    endedControls
+                } else {
+                    endButton
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
-        .padding(24)
+        .environment(\.colorScheme, .dark)
         .animation(.default, value: model.call.balancePaise)
         .animation(.default, value: model.isEnded)
+        .animation(.default, value: model.isOnLastPaidMinute)
         .task { await model.run() }
         .interactiveDismissDisabled(!model.isEnded)
     }
 
+    // MARK: - Pieces
+
+    private var endButton: some View {
+        Button {
+            Task { await model.end() }
+        } label: {
+            VStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 78, height: 78)
+                        .shadow(color: Color.red.opacity(0.5), radius: 16)
+                    if model.isEnding {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "phone.down.fill")
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                Text(model.isEnding ? "Ending…" : "End")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isEnding)
+        .accessibilityLabel("End call")
+    }
+
+    private var endedControls: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 14) {
+                Image(systemName: endIcon)
+                    .font(.title2)
+                    .foregroundStyle(endColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(endTitle)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text("\(Format.duration(model.call.elapsedSeconds)) · charged \(Format.rupees(model.call.chargedPaise)) · \(Format.rupees(model.call.balancePaise)) left")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer()
+            }
+            .padding(16)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+            Button {
+                dismiss()
+            } label: {
+                Text("Done")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(Color.white, in: Capsule())
+                    .foregroundStyle(Theme.brandDeep)
+            }
+            .buttonStyle(.plain)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func statPill(_ title: String, _ value: String, highlight: Bool = false) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(highlight ? Color.orange : Color.white)
+                .contentTransition(.numericText())
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func notice(_ text: String, icon: String, color: Color) -> some View {
+        Label(text, systemImage: icon)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(color.opacity(0.15), in: Capsule())
+    }
+
+    // MARK: - Text
+
     private var statusText: String {
-        guard model.isEnded else { return "Connected" }
+        model.isEnded ? "Call ended" : "Connected"
+    }
+
+    private var endTitle: String {
         switch model.call.endReason {
-        case .callerHungUp: return "Call ended"
-        case .balanceExhausted: return "Call ended: your balance ran out"
-        case .heartbeatTimeout: return "Call ended: connection lost"
-        case nil: return "Call ended"
+        case .balanceExhausted: return "Your balance ran out"
+        case .heartbeatTimeout: return "Connection lost"
+        case .callerHungUp, nil: return "You ended the call"
         }
     }
 
-    private func stat(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value).font(.title3.monospacedDigit().bold())
-            Text(title).font(.caption).foregroundStyle(.secondary)
+    private var endIcon: String {
+        switch model.call.endReason {
+        case .balanceExhausted: return "creditcard.trianglebadge.exclamationmark"
+        case .heartbeatTimeout: return "wifi.slash"
+        case .callerHungUp, nil: return "checkmark.circle.fill"
+        }
+    }
+
+    private var endColor: Color {
+        switch model.call.endReason {
+        case .balanceExhausted: return .orange
+        case .heartbeatTimeout: return .red
+        case .callerHungUp, nil: return .green
         }
     }
 }
