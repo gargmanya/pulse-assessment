@@ -130,12 +130,3 @@ Field names that differ from the brief: `amount` on top-up is rupees as suggeste
 
 See `NOTES.md` for the reasoning.
 
-## Demo-video script (3–5 min)
-
-1. `npm start` in a terminal next to the simulator. `npm test` passing is a good opener.
-2. Log in with `+910000000001` using the dev code. Balance shows ₹0.
-3. Tap **Call** on Asha with ₹0 → "Top up your wallet" (402).
-4. Top up **₹2** and start the call. Balance drops to ₹1.00 at once (minute 1 debited on connect).
-5. Let it run past 1:00. At the next heartbeat the balance shows ₹0.00, Charged ₹2.00, and the orange "call ends at 2:00" warning appears.
-6. At 2:00 the server ends the call and the screen shows "your balance ran out". Tap Done; the wallet shows ₹0.
-7. Top up ₹5, call again, hang up at about 1:05 → charged ₹2, balance ₹3.
